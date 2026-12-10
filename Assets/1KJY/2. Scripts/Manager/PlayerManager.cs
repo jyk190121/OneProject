@@ -5,6 +5,18 @@ public class PlayerManager : MonoBehaviour
 {
     public static PlayerManager Instance { get; private set; }
 
+    // 최초 실행한 유저인지 판단여부
+    private const string HasSavedDataKey = "HasSavedPlayerData";     
+    public bool HasSavedPlayerData => PlayerPrefs.HasKey(HasSavedDataKey);
+
+    // 게임 씬에 한 번이라도 들어갔는지 여부
+    private const string HasEnteredGameKey = "HasEnteredGame";
+    public bool HasEnteredGame => PlayerPrefs.GetInt(HasEnteredGameKey, 0) == 1;
+
+    // 시작하기(이어하기) 버튼 활성화 조건: 저장 데이터가 있거나 게임에 들어갔다 나온 적이 있는 경우
+    public bool CanEnableGameStart => HasSavedPlayerData || HasEnteredGame;
+
+
     [Header("Upgrade Levels")]
     public int[] upgradeLevels = new int[8]; // 0~7단계 관리
 
@@ -35,6 +47,11 @@ public class PlayerManager : MonoBehaviour
         {
             Destroy(gameObject);
         }
+    }
+    public void MarkEnteredGame()
+    {
+        PlayerPrefs.SetInt(HasEnteredGameKey, 1);
+        PlayerPrefs.Save();
     }
 
     ////테스트용 치트
@@ -68,6 +85,7 @@ public class PlayerManager : MonoBehaviour
         PlayerPrefs.SetInt("EnemyHalf", enemyHalf ? 1 : 0);
 
         PlayerPrefs.SetInt("ChipCount", chip);
+        PlayerPrefs.SetInt(HasSavedDataKey, 1); // 저장 기록 남김
 
         PlayerPrefs.Save(); // 디스크에 즉시 기록
         Debug.Log("플레이어 데이터가 저장되었습니다.");
@@ -102,6 +120,7 @@ public class PlayerManager : MonoBehaviour
     public void ResetData()
     {
         PlayerPrefs.DeleteAll();
+        PlayerPrefs.Save();
         LoadPlayerData();
     }
 

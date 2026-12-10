@@ -1,3 +1,5 @@
+using System.IO;
+using UnityEditor.Overlays;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -55,6 +57,8 @@ public class StartManager : MonoBehaviour
 
         gameSceneManager = GameSceneManager.Instance;
 
+        RefreshGameStartButton();
+
         //아레나모드 진행 중 스타트씬으로 돌아와졌을 때 아레나 점수 및 라운드 초기화(게임튕김 등)
         ScoreManager.Instance.Init();
 
@@ -65,7 +69,9 @@ public class StartManager : MonoBehaviour
         StageManager.Instance.Init();
 
         //게임 시작 시 포커스될 버튼
-        newStartBtn.Select();
+        //newStartBtn.Select();
+        if (gameStartBtn != null && gameStartBtn.interactable) gameStartBtn.Select();
+        else if (newStartBtn != null) newStartBtn.Select();
 
         newStartpopup = FindAnyObjectByType<Popup>();
 
@@ -192,6 +198,7 @@ public class StartManager : MonoBehaviour
     void GameStart()
     {
         audioManager.PlaySFX("Button", sfxValue);
+        PlayerManager.Instance?.MarkEnteredGame();
         gameSceneManager.LoadSceneAsync("StageScene");
     }
 
@@ -200,14 +207,26 @@ public class StartManager : MonoBehaviour
     {
         audioManager.PlaySFX("Button", sfxValue);
 
-        newStartpopup.yesBtn.Select();
+        bool hasExistingProgress = PlayerManager.Instance != null && PlayerManager.Instance.CanEnableGameStart;
+
+        // 최초 실행(기존 데이터/진입 이력 없음)이면 팝업 없이 바로 게임 시작
+        if (!hasExistingProgress)
+        {
+            ExecuteNewGame();
+            return;
+        }
+
+        if (newStartpopup != null && newStartpopup.yesBtn != null)
+        {
+            newStartpopup.yesBtn.Select();
+        }
+
         //새로 시작하시겠습니까?? (이전 진행정보가 모두 사라집니다) Yes/No
         // 팝업 매니저에게 메시지와 '실행할 함수'를 전달
         newStartpopup.ShowConfirm(
                     $"새로 시작하시겠습니까??\n<color=red>이전 진행정보가 모두 사라집니다</color>",
                     () => ExecuteNewGame() // 'Yes'를 누르면 실행될 람다식(Action)
                     );
-
     }
 
     void ExecuteNewGame()
@@ -217,9 +236,19 @@ public class StartManager : MonoBehaviour
         StageManager.Instance.ResetStage();
         PlayerManager.Instance.ResetData();
 
-        //gameSceneManager.LoadSceneAsync("StageScene");
-        gameSceneManager.RestartScene();
+        // 게임에 들어갔다가 돌아오면 시작하기 버튼이 활성화되도록 기록
+        PlayerManager.Instance?.MarkEnteredGame();
 
+        //if (gameStartBtn != null)
+        //{
+        //    gameStartBtn.interactable = false;
+        //    Image gameStartBtnImg = gameStartBtn.GetComponent<Image>();
+        //    if (gameStartBtnImg != null) gameStartBtnImg.color = new Color(0.5f, 0.5f, 0.5f, 0.5f);
+        //}
+
+        //gameSceneManager.LoadSceneAsync("StageScene");
+        //gameSceneManager.RestartScene();
+        gameSceneManager.LoadSceneAsync("StageScene");
     }
 
 
@@ -466,6 +495,19 @@ public class StartManager : MonoBehaviour
         infoBtn.onClick.RemoveListener(ShowInfo);
         infoCloseBtn.onClick.RemoveListener(EnterGame);
         itemListBtn.onClick.RemoveListener(EnterItemList);
+    }
 
+    void RefreshGameStartButton()
+    {
+        if (gameStartBtn == null) return;
+
+        bool hasPlayerData = PlayerManager.Instance.HasEnteredGame;
+        gameStartBtn.interactable = hasPlayerData;
+
+        Image gameStartBtnImg = gameStartBtn.GetComponent<Image>();
+        if (gameStartBtnImg != null)
+        {
+            gameStartBtnImg.color = hasPlayerData ? new Color(1f, 1f, 1f, 1f) : new Color(0.5f, 0.5f, 0.5f, 0.5f);
+        }
     }
 }
